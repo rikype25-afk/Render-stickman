@@ -28,6 +28,11 @@ jobs:
           mkdir -p out && for i in 0 1 2 3 4 5; do echo "file '$PWD/parts/part_$i.mp4'" >> list.txt; done
           ffmpeg -y -f concat -safe 0 -i list.txt -c copy video_only.mp4
           ffmpeg -y -i video_only.mp4 -i public/selam/voice.mp3 -i public/selam/sfx.mp3 -filter_complex "[1:a]volume=1.0[v];[2:a]volume=0.5[s];[v][s]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -shortest out/penyelam_jurang.mp4
+      - name: Periksa video utuh (gagal jika ada frame rusak)
+        run: |
+          ffmpeg -v error -i out/penyelam_jurang.mp4 -f null - 2> decode_err.txt || true
+          if [ -s decode_err.txt ]; then echo "VIDEO RUSAK"; head -20 decode_err.txt; exit 1; fi
+          ls -l out/penyelam_jurang.mp4; sha256sum out/penyelam_jurang.mp4 | tee out/sha256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: penyelam_jurang
@@ -35,4 +40,4 @@ jobs:
       - name: Publikasikan MP4 langsung (Release, tanpa zip)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "penyelam_jurang-$(date +%Y%m%d-%H%M)" out/penyelam_jurang.mp4 --title "Penyelam dan Jurang" --notes "Unduh file MP4 langsung di bagian Assets."
+        run: gh release create "penyelam_jurang-$(date +%Y%m%d-%H%M)" out/penyelam_jurang.mp4 --title "Penyelam dan Jurang" --notes "Unduh file MP4 langsung di bagian Assets. SHA256 dan ukuran ada di log langkah Periksa video utuh; bandingkan dengan berkas yang kamu unduh."
